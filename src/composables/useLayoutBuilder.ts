@@ -276,7 +276,7 @@ export function useLayoutBuilder() {
   function selectContainerById(id: string) {
     if (!layer) return
     const entry = containers.value.find(c => c.id === id)
-    if (entry) selectNode(entry.konvaNode)
+    if (entry) selectNode(entry.konvaNode as Konva.Group)
   }
 
   function generateCode(): string {
