@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Glasses UI Builder</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Konva JS -->
+    <script src="https://unpkg.com/konva@9.2.0/konva.min.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        hud: {
+                            black: '#000000', /* Pitch black background per screenshot */
+                            dark: '#0a0f0d',
+                            panel: '#111814',
+                            green: '#8FFD54', /* Softer green per screenshot */
+                            dim: 'rgba(74, 222, 128, 0.1)',
+                            border: '#1a2e1f'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"Courier New"', 'Courier', 'monospace'],
+                        sans: ['"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'] /* Updated font stack */
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #050505;
+            color: #e0e0e0;
+            overflow: hidden; /* Prevent scroll on drag */
+        }
+        
+        /* Custom HUD Grid Background */
+        .hud-grid {
+            background-color: #000000;
+            background-image: 
+                linear-gradient(rgba(74, 222, 128, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(74, 222, 128, 0.03) 1px, transparent 1px);
+            background-size: 48px 48px; /* Larger grid squares */
+            border: 1px solid #1a2e1f;
+        }
+
+        /* Scanline effect */
+        .scanline {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.05) 50%, rgba(0,0,0,0.05));
+            background-size: 100% 4px;
+            z-index: 10;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0f0d; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1a2e1f; 
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8FFD54; 
+        }
+
+        .hud-btn {
+            transition: all 0.2s;
+            text-shadow: 0 0 5px rgba(74, 222, 128, 0.5);
+        }
+        .hud-btn:hover:not(:disabled) {
+            box-shadow: 0 0 10px rgba(74, 222, 128, 0.4);
+            transform: translateY(-1px);
+        }
+        .hud-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            text-shadow: none;
+        }
+
+        .hud-input {
+            background: #050505;
+            border: 1px solid #1a2e1f;
+            color: #8FFD54;
+            font-family: 'Segoe UI', 'Roboto', 'Arial', sans-serif; /* Matched input font */
+        }
+        .hud-input:focus {
+            outline: none;
+            border-color: #8FFD54;
+            box-shadow: 0 0 5px rgba(74, 222, 128, 0.3);
+        }
+    </style>
+</head>
+<body class="flex h-screen font-sans">
+
+    <!-- LEFT: Canvas / Workspace -->
+    <div class="flex-1 flex flex-col items-center justify-center relative bg-hud-dark p-8">
+        
+        <!-- Header -->
+        <div class="absolute top-6 left-8 text-hud-green tracking-widest uppercase text-xs font-bold opacity-70">
+            <i class="fas fa-glasses mr-2"></i> Even G2 UI Builder v1.2
+        </div>
+
+        <!-- Canvas Container Wrapper -->
+        <div class="relative">
+            <!-- The Stage Container -->
+            <div id="canvas-container" class="hud-grid relative" style="width: 576px; height: 288px; transform-origin: top left;">
+                <div class="scanline"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- RIGHT: Sidebar Controls -->
+    <div class="w-80 bg-hud-panel border-l border-hud-border flex flex-col shadow-2xl z-20">
+        
+        <!-- Section: Header -->
+        <div class="p-6 border-b border-hud-border">
+            <h1 class="text-hud-green text-xl font-bold uppercase tracking-wider mb-1">Tools</h1>
+            <p class="text-gray-500 text-xs">Add widgets to the display.</p>
+        </div>
+
+        <!-- Section: Add Buttons -->
+        <div class="p-6 grid grid-cols-3 gap-3">
+            <button onclick="app.addContainer('text')" id="btn-text" class="hud-btn flex flex-col items-center justify-center p-3 border border-hud-green text-hud-green rounded bg-hud-dim hover:bg-opacity-20">
+                <i class="fas fa-font mb-2 text-lg"></i>
+                <span class="text-[10px] font-bold">TEXT</span>
+            </button>
+            <button onclick="app.addContainer('list')" id="btn-list" class="hud-btn flex flex-col items-center justify-center p-3 border border-hud-green text-hud-green rounded bg-hud-dim hover:bg-opacity-20">
+                <i class="fas fa-list mb-2 text-lg"></i>
+                <span class="text-[10px] font-bold">LIST</span>
+            </button>
+            <button onclick="app.addContainer('image')" id="btn-img" class="hud-btn flex flex-col items-center justify-center p-3 border border-hud-green text-hud-green rounded bg-hud-dim hover:bg-opacity-20">
+                <i class="fas fa-image mb-2 text-lg"></i>
+                <span class="text-[10px] font-bold">IMG</span>
+            </button>
+        </div>
+
+        <!-- Section: Active Elements List -->
+        <div class="flex-1 overflow-y-auto px-6 py-2">
+            <h2 class="text-gray-400 text-xs font-bold uppercase tracking-wider mb-4 border-b border-gray-800 pb-2 flex justify-between">
+                <span>Layers</span>
+                <span id="layer-count" class="text-hud-green">0/4</span>
+            </h2>
+            <ul id="layer-list" class="space-y-2">
+                <!-- Layers injected here via JS -->
+                <li class="text-gray-600 text-xs text-center italic py-4">No active containers</li>
+            </ul>
+        </div>
+
+        <!-- Section: Inspector (Selected Item) -->
+        <div id="inspector" class="p-6 border-t border-hud-border bg-hud-black hidden">
+            <h2 class="text-hud-green text-xs font-bold uppercase mb-3 flex items-center">
+                <i class="fas fa-cog mr-2"></i> Properties
+            </h2>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+                <div>
+                    <label class="text-[9px] text-gray-500 block mb-1">X POS</label>
+                    <input type="number" id="prop-x" class="hud-input w-full p-1 text-xs rounded" onchange="app.updateSelectedProps()">
+                </div>
+                <div>
+                    <label class="text-[9px] text-gray-500 block mb-1">Y POS</label>
+                    <input type="number" id="prop-y" class="hud-input w-full p-1 text-xs rounded" onchange="app.updateSelectedProps()">
+                </div>
+                <div>
+                    <label class="text-[9px] text-gray-500 block mb-1">WIDTH</label>
+                    <input type="number" id="prop-w" class="hud-input w-full p-1 text-xs rounded" onchange="app.updateSelectedProps()">
+                </div>
+                <div>
+                    <label class="text-[9px] text-gray-500 block mb-1">HEIGHT</label>
+                    <input type="number" id="prop-h" class="hud-input w-full p-1 text-xs rounded" onchange="app.updateSelectedProps()">
+                </div>
+            </div>
+            
+            <!-- List Specific Options -->
+            <div id="list-options" class="mb-3 hidden">
+                <label class="flex items-center p-2 border border-hud-border rounded bg-hud-dark cursor-pointer hover:border-hud-green transition">
+                    <input type="checkbox" id="prop-border-en" class="mr-2 accent-hud-green" onchange="app.updateSelectedProps()">
+                    <span class="text-[10px] text-hud-green font-bold">ENABLE ITEM BORDER</span>
+                </label>
+            </div>
+
+            <div>
+                <label class="text-[9px] text-gray-500 block mb-1">CONTENT / LABEL</label>
+                <textarea id="prop-text" class="hud-input w-full p-1 text-xs rounded h-20 resize-none" oninput="app.updateSelectedProps()"></textarea>
+            </div>
+            <button onclick="app.deleteSelected()" class="w-full mt-4 text-xs text-red-400 hover:text-red-300 border border-red-900 hover:border-red-500 p-2 rounded transition">
+                <i class="fas fa-trash mr-1"></i> Remove Container
+            </button>
+        </div>
+
+        <!-- Section: Generate JSON -->
+        <div class="p-6 border-t border-hud-border bg-hud-panel">
+            <button onclick="app.generateCode()" class="w-full bg-hud-green text-black font-bold py-3 px-4 rounded hover:bg-white transition flex justify-center items-center shadow-[0_0_15px_rgba(74,222,128,0.4)]">
+                <i class="fas fa-code mr-2"></i> GENERATE CODE
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class LayoutBuilder {
+            constructor() {
+                this.WIDTH = 576;
+                this.HEIGHT = 288;
+                this.MAX_CONTAINERS = 4;
+                this.containers = [];
+                this.selectedId = null;
+
+                // Initialize Konva Stage
+                this.stage = new Konva.Stage({
+                    container: 'canvas-container',
+                    width: this.WIDTH,
+                    height: this.HEIGHT
+                });
+
+                // Adjust CSS scale of the container
+                document.getElementById('canvas-container').style.transform = "scale(1)";
+                document.getElementById('canvas-container').style.transformOrigin = "top left";
+                document.getElementById('canvas-container').style.width = "576px";
+                document.getElementById('canvas-container').style.height = "288px";
+
+                this.layer = new Konva.Layer();
+                this.stage.add(this.layer);
+
+                // Transformer (Selection Box)
+                this.transformer = new Konva.Transformer({
+                    nodes: [],
+                    padding: 2,
+                    borderStroke: '#8FFD54',
+                    borderStrokeWidth: 1,
+                    anchorStroke: '#8FFD54',
+                    anchorFill: '#000',
+                    anchorSize: 6,
+                    rotateEnabled: false,
+                    keepRatio: false,
+                    ignoreStroke: true,
+                    borderDash: [4, 4],
+                    flipEnabled: false,
+                    boundBoxFunc: (oldBox, newBox) => {
+                        // 1. Minimum size check
+                        if (newBox.width < 50 || newBox.height < 50) {
+                            return oldBox;
+                        }
+                        
+                        // 2. Boundary check (Prevent resizing outside canvas)
+                        if (newBox.x < 0 || newBox.y < 0 || 
+                            newBox.x + newBox.width > this.WIDTH || 
+                            newBox.y + newBox.height > this.HEIGHT) {
+                            return oldBox;
+                        }
+
+                        return newBox;
+                    }
+                });
+                this.layer.add(this.transformer);
+
+                // Click on stage to deselect
+                this.stage.on('click tap', (e) => {
+                    if (e.target === this.stage) {
+                        this.selectNode(null);
+                    }
+                });
+
+                this.updateUI();
+            }
+
+            addContainer(type) {
+                if (this.containers.length >= this.MAX_CONTAINERS) return;
+
+                const id = 'el_' + Date.now();
+                let group;
+                const startX = 20 + (this.containers.length * 10);
+                const startY = 20 + (this.containers.length * 10);
+
+                if (type === 'text') {
+                    group = this.createTextView(id, startX, startY);
+                } else if (type === 'list') {
+                    group = this.createListView(id, startX, startY);
+                } else if (type === 'image') {
+                    group = this.createImageView(id, startX, startY);
+                }
+
+                this.layer.add(group);
+                this.containers.push({ id, type, konvaNode: group });
+                
+                this.selectNode(group);
+                this.updateUI();
+            }
+
+            createTextView(id, x, y) {
+                const group = new Konva.Group({
+                    x: x, y: y, width: 250, height: 40, draggable: true, id: id, name: 'container'
+                });
+
+                const rect = new Konva.Rect({
+                    width: 250, height: 40,
+                    fill: 'transparent'
+                });
+
+                const text = new Konva.Text({
+                    text: 'Trip Details',
+                    fontSize: 18, 
+                    fontFamily: 'Arial, sans-serif', 
+                    fill: '#8FFD54',
+                    width: 250, padding: 0, align: 'left',
+                    ellipsis: true, wrap: 'word'
+                });
+
+                group.add(rect);
+                group.add(text);
+                this.bindEvents(group, rect, text, 'text');
+                return group;
+            }
+
+            createListView(id, x, y) {
+                const group = new Konva.Group({
+                    x: x, y: y, width: 450, height: 120, draggable: true, id: id, name: 'container'
+                });
+
+                // Hit area
+                const rect = new Konva.Rect({
+                    width: 450, height: 120,
+                    fill: 'transparent'
+                });
+
+                // --- NEW: Highlight Selection Border ---
+                // Simulating the "Connections" example from the screenshot
+                const highlightRect = new Konva.Rect({
+                    x: 0, y: 8,
+                    width: 450, 
+                    height: 32, // Approx height for the first line
+                    stroke: '#8FFD54',
+                    strokeWidth: 2,
+                    cornerRadius: 12, // Rounded corners
+                    listening: false,
+                    name: 'highlight-rect' // Reference for resizing
+                });
+
+                const text = new Konva.Text({
+                    // Sample text matching the "Connections" screenshot
+                    text: '15:44(+24) - 16:24 | 40min | Dir | ICE 579 | Pl. 7\n15:45(+55) - 16:25 | 40min | Dir | ICE 373 | Pl. 7\n16:11 - 16:59 | 48min | 1x | ICE 1514 | Pl. 19',
+                    fontSize: 18, 
+                    fontFamily: 'Arial, sans-serif', 
+                    fill: '#8FFD54',
+                    width: 450, 
+                    padding: 8, // Text padding to sit nicely inside the highlight
+                    lineHeight: 1.8,
+                    wrap: 'none'
+                });
+
+                group.add(rect);
+                group.add(highlightRect); // Add Highlight before text? Or after? Stroke is hollow, so order matters little.
+                group.add(text);
+                
+                this.bindEvents(group, rect, text, 'list');
+                return group;
+            }
+
+            createImageView(id, x, y) {
+                const group = new Konva.Group({
+                    x: x, y: y, width: 80, height: 80, draggable: true, id: id, name: 'container'
+                });
+
+                const rect = new Konva.Rect({
+                    width: 80, height: 80,
+                    stroke: '#8FFD54', strokeWidth: 1, fill: 'rgba(74, 222, 128, 0.1)',
+                    cornerRadius: 0
+                });
+
+                const line1 = new Konva.Line({ points: [0, 0, 80, 80], stroke: '#8FFD54', strokeWidth: 1, opacity: 0.5 });
+                const line2 = new Konva.Line({ points: [80, 0, 0, 80], stroke: '#8FFD54', strokeWidth: 1, opacity: 0.5 });
+                
+                const label = new Konva.Text({
+                    text: 'IMG', fontSize: 10, fill: '#8FFD54',
+                    x: 0, y: 35, width: 80, align: 'center', fontFamily: 'Arial, sans-serif', fontStyle: 'bold'
+                });
+
+                group.add(rect);
+                group.add(line1);
+                group.add(line2);
+                group.add(label);
+
+                group.on('transform', () => {
+                   const scaleX = group.scaleX();
+                   const scaleY = group.scaleY();
+                   
+                   group.width(group.width() * scaleX);
+                   group.height(group.height() * scaleY);
+                   group.scaleX(1);
+                   group.scaleY(1);
+
+                   const w = group.width();
+                   const h = group.height();
+
+                   rect.width(w); rect.height(h);
+                   line1.points([0, 0, w, h]);
+                   line2.points([w, 0, 0, h]);
+                   label.width(w); label.y((h/2) - 5);
+
+                   this.updateInspectorValues(group);
+                });
+
+                this.commonEvents(group);
+                return group;
+            }
+
+            bindEvents(group, bgRect, textNode, type) {
+                group.on('transform', () => {
+                    const scaleX = group.scaleX();
+                    const scaleY = group.scaleY();
+
+                    // Apply scale to width/height to avoid scaling stroke/text
+                    group.width(Math.max(20, group.width() * scaleX));
+                    group.height(Math.max(20, group.height() * scaleY));
+                    
+                    // Reset scale to 1
+                    group.scaleX(1);
+                    group.scaleY(1);
+
+                    bgRect.width(group.width());
+                    bgRect.height(group.height());
+                    textNode.width(group.width());
+
+                    // Special update for List highlight
+                    const highlight = group.findOne('.highlight-rect');
+                    if (highlight) {
+                        highlight.width(group.width());
+                    }
+
+                    this.updateInspectorValues(group);
+                });
+
+                this.commonEvents(group);
+            }
+
+            commonEvents(group) {
+                // ADDED: Prevent dragging outside the canvas
+                group.dragBoundFunc((pos) => {
+                    // Calculate max allowed position based on current group size
+                    const maxX = this.WIDTH - group.width();
+                    const maxY = this.HEIGHT - group.height();
+                    
+                    return {
+                        x: Math.max(0, Math.min(pos.x, maxX)),
+                        y: Math.max(0, Math.min(pos.y, maxY))
+                    };
+                });
+
+                group.on('dragmove', () => {
+                    this.updateInspectorValues(group);
+                });
+                
+                group.on('click tap', (e) => {
+                    e.cancelBubble = true;
+                    this.selectNode(group);
+                });
+            }
+
+            selectNode(node) {
+                if (!node) {
+                    this.transformer.nodes([]);
+                    this.selectedId = null;
+                    document.getElementById('inspector').classList.add('hidden');
+                    return;
+                }
+
+                this.selectedId = node.id();
+                this.transformer.nodes([node]);
+                this.transformer.moveToTop();
+                
+                document.getElementById('inspector').classList.remove('hidden');
+                this.updateInspectorValues(node);
+            }
+
+            updateInspectorValues(node) {
+                if (!node) return;
+                
+                const x = Math.round(node.x());
+                const y = Math.round(node.y());
+                const w = Math.round(node.width());
+                const h = Math.round(node.height());
+
+                document.getElementById('prop-x').value = x;
+                document.getElementById('prop-y').value = y;
+                document.getElementById('prop-w').value = w;
+                document.getElementById('prop-h').value = h;
+
+                // Handle List Specific Options
+                const highlight = node.findOne('.highlight-rect');
+                const listOptions = document.getElementById('list-options');
+                const borderCheckbox = document.getElementById('prop-border-en');
+
+                if (highlight) {
+                    listOptions.classList.remove('hidden');
+                    borderCheckbox.checked = highlight.visible();
+                } else {
+                    listOptions.classList.add('hidden');
+                }
+
+                const textNode = node.findOne('Text');
+                if (textNode && textNode.text() !== 'IMG') {
+                    document.getElementById('prop-text').value = textNode.text();
+                    document.getElementById('prop-text').disabled = false;
+                } else {
+                    document.getElementById('prop-text').value = "Image Placeholder";
+                    document.getElementById('prop-text').disabled = true;
+                }
+            }
+
+            updateSelectedProps() {
+                if (!this.selectedId) return;
+                const node = this.layer.findOne('#' + this.selectedId);
+                if (!node) return;
+
+                const x = parseInt(document.getElementById('prop-x').value);
+                const y = parseInt(document.getElementById('prop-y').value);
+                const w = parseInt(document.getElementById('prop-w').value);
+                const h = parseInt(document.getElementById('prop-h').value);
+                const content = document.getElementById('prop-text').value;
+
+                node.x(x);
+                node.y(y);
+                node.width(w);
+                node.height(h);
+
+                const bg = node.findOne('Rect');
+                if (bg) { bg.width(w); bg.height(h); }
+                
+                const txt = node.findOne('Text');
+                if (txt && txt.text() !== 'IMG') {
+                    txt.width(w);
+                    txt.text(content);
+                } else if (txt && txt.text() === 'IMG') {
+                    const lines = node.find('Line');
+                    if (lines.length === 2) {
+                        lines[0].points([0, 0, w, h]);
+                        lines[1].points([w, 0, 0, h]);
+                    }
+                    txt.width(w);
+                    txt.y((h/2)-5);
+                }
+
+                // Update Highlight
+                const highlight = node.findOne('.highlight-rect');
+                if (highlight) {
+                    highlight.width(w);
+                    // Update visibility based on checkbox
+                    const isBorderEnabled = document.getElementById('prop-border-en').checked;
+                    highlight.visible(isBorderEnabled);
+                }
+
+                this.layer.batchDraw();
+            }
+
+            deleteSelected() {
+                if (!this.selectedId) return;
+                const node = this.layer.findOne('#' + this.selectedId);
+                if (node) {
+                    node.destroy();
+                    this.transformer.nodes([]);
+                    this.containers = this.containers.filter(c => c.id !== this.selectedId);
+                    this.selectedId = null;
+                    document.getElementById('inspector').classList.add('hidden');
+                    this.updateUI();
+                }
+            }
+
+            updateUI() {
+                const disabled = this.containers.length >= this.MAX_CONTAINERS;
+                document.getElementById('btn-text').disabled = disabled;
+                document.getElementById('btn-list').disabled = disabled;
+                document.getElementById('btn-img').disabled = disabled;
+
+                const listEl = document.getElementById('layer-list');
+                const countEl = document.getElementById('layer-count');
+                
+                countEl.innerText = `${this.containers.length}/${this.MAX_CONTAINERS}`;
+                listEl.innerHTML = '';
+
+                if (this.containers.length === 0) {
+                    listEl.innerHTML = '<li class="text-gray-600 text-xs text-center italic py-4">No active containers</li>';
+                    return;
+                }
+
+                this.containers.forEach((c, index) => {
+                    const node = c.konvaNode;
+                    const li = document.createElement('li');
+                    li.className = "flex items-center justify-between bg-hud-black border border-hud-border p-2 rounded cursor-pointer hover:border-hud-green transition group";
+                    li.onclick = () => this.selectNode(node);
+                    
+                    let icon = 'fa-square';
+                    if (c.type === 'text') icon = 'fa-font';
+                    if (c.type === 'list') icon = 'fa-list';
+                    if (c.type === 'image') icon = 'fa-image';
+
+                    li.innerHTML = `
+                        <div class="flex items-center">
+                            <i class="fas ${icon} text-hud-green w-6 opacity-70"></i>
+                            <span class="text-xs font-mono text-gray-300">Container ${index+1}</span>
+                        </div>
+                        <i class="fas fa-chevron-right text-[10px] text-hud-green opacity-0 group-hover:opacity-100 transition"></i>
+                    `;
+                    listEl.appendChild(li);
+                });
+            }
+
+            generateCode() {
+                let listCount = 0;
+                let textCount = 0;
+                let imgCount = 0;
+                let globalID = 1;
+
+                const lists = [];
+                const texts = [];
+                const images = [];
+                
+                // 1. Add Imports
+                const imports = `import { 
+  CreateStartUpPageContainer, 
+  ListContainerProperty, 
+  TextContainerProperty, 
+  ImageContainerProperty,
+  ListItemContainerProperty
+} from '@evenrealities/even_hub_sdk';`;
+
+                const definitions = [imports];
+
+                this.containers.forEach(c => {
+                    const node = c.konvaNode;
+                    const x = Math.round(node.x());
+                    const y = Math.round(node.y());
+                    const w = Math.round(node.width());
+                    const h = Math.round(node.height());
+                    
+                    if (c.type === 'list') {
+                        listCount++;
+                        const varName = `listContainer${listCount}`;
+                        const textNode = node.findOne('Text');
+                        const rawText = textNode ? textNode.text() : '';
+                        const items = rawText.split('\n').map(s => s.trim());
+
+                        // Check visibility of the highlight rect to determine the flag
+                        const highlight = node.findOne('.highlight-rect');
+                        const isBorderEn = (highlight && highlight.visible()) ? 1 : 0;
+
+                        // Create the inner item data
+                        const itemData = {
+                            itemCount: items.length,
+                            itemWidth: 0,
+                            isItemSelectBorderEn: isBorderEn,
+                            itemName: items,
+                        };
+
+                        // Prepare inner string (formatted keys)
+                        const itemStr = JSON.stringify(itemData, null, 2)
+                            .replace(/"([^"]+)":/g, '$1:')
+                            .replace(/\n/g, '\n    '); 
+
+                        // Use a token placeholder so we can inject the 'new Class()' syntax later
+                        const token = "__ITEM_CONTAINER_CTOR__";
+
+                        const data = {
+                            xPosition: x,
+                            yPosition: y,
+                            width: w,
+                            height: h,
+                            borderWidth: 2,
+                            borderColor: 5,
+                            borderRdaius: 12,
+                            paddingLength: 8,
+                            containerID: globalID++,
+                            containerName: `list-${listCount}`,
+                            itemContainer: token,
+                            isEventCapture: 1
+                        };
+                        
+                        let jsonStr = JSON.stringify(data, null, 2).replace(/"([^"]+)":/g, '$1:');
+                        
+                        // Replace the quoted token with the actual constructor call
+                        jsonStr = jsonStr.replace(`"${token}"`, `new ListItemContainerProperty(${itemStr})`);
+
+                        // Wrap in ListContainerProperty constructor
+                        definitions.push(`const ${varName} = new ListContainerProperty(${jsonStr});`);
+                        lists.push(varName);
+
+                    } else if (c.type === 'text') {
+                        textCount++;
+                        const varName = `textContainer${textCount}`;
+                        const textNode = node.findOne('Text');
+                        const content = textNode ? textNode.text() : '';
+
+                        const data = {
+                            xPosition: x,
+                            yPosition: y,
+                            width: w,
+                            height: h,
+                            borderWidth: 1,
+                            borderColor: 0,
+                            borderRadius: 3, 
+                            paddingLength: 5,
+                            containerID: globalID++,
+                            containerName: `text-${textCount}`,
+                            content: content,
+                            isEventCapture: 0
+                        };
+
+                        let jsonStr = JSON.stringify(data, null, 2).replace(/"([^"]+)":/g, '$1:');
+                        // Wrap in TextContainerProperty constructor
+                        definitions.push(`const ${varName} = new TextContainerProperty(${jsonStr});`);
+                        texts.push(varName);
+
+                    } else if (c.type === 'image') {
+                        imgCount++;
+                        const varName = `imageContainer${imgCount}`;
+                        
+                        const data = {
+                            xPosition: x,
+                            yPosition: y,
+                            width: w,
+                            height: h,
+                            containerID: globalID++,
+                            containerName: `img-${imgCount}`
+                        };
+
+                        let jsonStr = JSON.stringify(data, null, 2).replace(/"([^"]+)":/g, '$1:');
+                        // Wrap in ImageContainerProperty constructor
+                        definitions.push(`const ${varName} = new ImageContainerProperty(${jsonStr});`);
+                        images.push(varName);
+                    }
+                });
+
+                // Final container wrapped in CreateStartUpPageContainer constructor
+                const finalDef = `const container = new CreateStartUpPageContainer({
+  containerTotalNum: ${this.containers.length},
+  listObject: [${lists.join(', ')}],
+  textObject: [${texts.join(', ')}],
+  imageObject: [${images.join(', ')}],
+});`;
+                
+                definitions.push(finalDef);
+                const output = definitions.join('\n\n');
+
+                console.log(output);
+                alert("Code Generated (Check Console for Copy):\n\n" + output.substring(0, 1000));
+            }
+        }
+
+        const app = new LayoutBuilder();
+
+        window.addEventListener('resize', () => {
+        });
+
+    </script>
+</body>
+</html>

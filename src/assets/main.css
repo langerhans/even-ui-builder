@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@theme {
+  --color-hud-black: #000000;
+  --color-hud-dark: #0a0f0d;
+  --color-hud-panel: #111814;
+  --color-hud-green: #8FFD54;
+  --color-hud-dim: rgba(74, 222, 128, 0.1);
+  --color-hud-border: #1a2e1f;
+
+  --font-mono: "Courier New", Courier, monospace;
+  --font-sans: "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body {
+  background-color: #050505;
+  color: #e0e0e0;
+  overflow: hidden;
+}
+
+/* HUD Grid Background */
+.hud-grid {
+  background-color: #000000;
+  background-image:
+    linear-gradient(rgba(74, 222, 128, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74, 222, 128, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  border: 1px solid #1a2e1f;
+}
+
+/* Scanline effect */
+.scanline {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0) 50%,
+    rgba(0, 0, 0, 0.05) 50%,
+    rgba(0, 0, 0, 0.05)
+  );
+  background-size: 100% 4px;
+  z-index: 10;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0f0d;
+}
+::-webkit-scrollbar-thumb {
+  background: #1a2e1f;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8ffd54;
+}
+
+.hud-btn {
+  transition: all 0.2s;
+  text-shadow: 0 0 5px rgba(74, 222, 128, 0.5);
+}
+.hud-btn:hover:not(:disabled) {
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.4);
+  transform: translateY(-1px);
+}
+.hud-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  text-shadow: none;
+}
+
+.hud-input {
+  background: #050505;
+  border: 1px solid #1a2e1f;
+  color: #8ffd54;
+  font-family: "Segoe UI", "Roboto", "Arial", sans-serif;
+}
+.hud-input:focus {
+  outline: none;
+  border-color: #8ffd54;
+  box-shadow: 0 0 5px rgba(74, 222, 128, 0.3);
+}
