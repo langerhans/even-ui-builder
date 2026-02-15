@@ -63,6 +63,11 @@ export function useLayoutBuilder() {
     // Keyboard listener for Delete key
     window.addEventListener('keydown', (e) => {
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId.value) {
+        // Don't trigger if user is typing in an input field
+        const target = e.target as HTMLElement
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
+          return
+        }
         e.preventDefault()
         deleteSelected()
       }
